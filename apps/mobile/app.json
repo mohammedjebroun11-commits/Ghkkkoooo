@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "FitCombat AI",
+    "slug": "fitcombat-ai",
+    "version": "0.1.0",
+    "scheme": "fitcombat",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0f172a",
+      "resizeMode": "contain"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fitcombat.ai"
+    },
+    "android": {
+      "package": "com.fitcombat.ai",
+      "adaptiveIcon": {
+        "backgroundColor": "#0f172a"
+      },
+      "permissions": ["CAMERA", "POST_NOTIFICATIONS"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "locales": {
+      "ar": {
+        "CFBundleDisplayName": "FitCombat AI"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "FitCombat AI uses the camera for optional movement analysis (beta)."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#7c3aed"
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": ""
+    }
+  }
+}

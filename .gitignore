@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+*.db
+.env
+android/
+ios/
+web-build/
+server/server
