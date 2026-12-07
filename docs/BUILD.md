@@ -24,9 +24,15 @@ eas build -p android --profile preview   # → downloadable .apk
 ```
 
 First build creates `android/` via prebuild automatically (expo-camera and
-expo-notifications plugins are configured in `app.json`). Local APK builds are
-also possible with `npx expo prebuild -p android && cd android && ./gradlew
-assembleRelease` if you have JDK 17 + Android SDK.
+expo-notifications plugins are configured in `app.json`). Prebuild itself is
+verified in CI (job `android-prebuild`). Local APK builds are also possible
+with `npx expo prebuild -p android && cd android && ./gradlew assembleRelease`
+if you have JDK 17 + Android SDK installed.
+
+> Why no APK is committed: producing an APK requires the Android SDK (Java 17,
+> platform + build-tools, ~2 GB) or an EAS cloud build with an Expo account.
+> The build environment for this repository snapshot had neither, so the APK
+> step is documented but intentionally not claimed as done.
 
 ## 3) Server (Docker)
 

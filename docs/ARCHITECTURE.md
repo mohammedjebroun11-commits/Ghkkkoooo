@@ -42,13 +42,22 @@ the profile, and the full AI coach. No AI key ever ships in the app bundle.
 Shipped: `src/pose/CameraCoach.tsx` + tested math (`angleFromLandmarks`,
 `useRepCoach`) driven by a pose-landmark stream interface. No medical claims.
 
-Integration roadmap:
-1. **Web:** `@mediapipe/tasks-vision` (Apache-2.0) `PoseLandmarker` on a
-   `<video>` element → 33 landmarks → `useRepCoach.update()`.
-2. **Android:** MediaPipe Tasks (`com.google.mediapipe:tasks-vision`,
-   Apache-2.0) via a small native module or `expo-camera` frame processors.
-3. **Combat feedback:** PunchDetector already consumed wrist trajectories;
+Integration status:
+1. **Web — shipped:** MediaPipe Tasks Vision (Apache-2.0) `PoseLandmarker`
+   loaded at runtime from CDN (`src/pose/PoseCamera.tsx`), feeding 33 landmarks
+   into `useRepCoach.update()`; squats/push-ups/curls counted by joint angle,
+   punches by wrist speed with cooldown. Runs fully on-device in the browser.
+2. **Android:** the counting layer is complete and unit-tested; MediaPipe Tasks
+   (`com.google.mediapipe:tasks-vision`, Apache-2.0) frame processing plugs into
+   the same `PoseFrame` contract via `expo-camera` frame callbacks (small native
+   module, tracked as the next step — `android/` prebuild is verified in CI).
+3. **Combat feedback:** PunchDetector already consumes wrist trajectories;
    technique grading stays heuristic until validated against labeled data.
+
+Other integrations shipped: expo-notifications daily reminder with quiet hours
+(`src/lib/notifications.ts`), Open Food Facts barcode lookup
+(`src/components/BarcodeScanner.tsx`), optional wger exercise reference search
+(`src/lib/external.ts`).
 
 ## Security & privacy invariants
 

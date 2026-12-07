@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { LANGS, Lang } from '@fitcombat/shared';
+import { scheduleDailyReminder, cancelDailyReminder } from '@/lib/notifications';
 import { useUi } from '@/ui-context';
 import { useStore } from '@/store';
 import { Card, Chip, PrimaryButton, SectionTitle } from '@/components/ui';
@@ -35,13 +36,29 @@ export default function SettingsPage() {
           <Text style={{ color: th.text, flex: 1, lineHeight: 22 }}>
             تذكير يومي بالتمرين (بعد موافقتك) — يُرسل فقط ضمن الساعات المسموحة ولا شيء أثناء النوم.
           </Text>
-          <Switch value={settings.reminderEnabled} onValueChange={(v) => updateSettings({ reminderEnabled: v })} trackColor={{ true: th.primary }} />
+          <Switch value={settings.reminderEnabled} onValueChange={async (v) => {
+            updateSettings({ reminderEnabled: v });
+            if (v) {
+              const res = await scheduleDailyReminder({
+                hour: settings.reminderHour, quietFrom: settings.quietFrom, quietTo: settings.quietTo, lang: settings.lang,
+              });
+              if (!res.ok) {
+                updateSettings({ reminderEnabled: false });
+                Alert.alert('التنبيهات', res.reason ?? 'تعذر الجدولة.');
+              }
+            } else {
+              await cancelDailyReminder();
+            }
+          }} trackColor={{ true: th.primary }} />
         </View>
         {settings.reminderEnabled && (
           <>
             <View style={styles.chips}>
               {[6, 8, 12, 17, 18, 19, 20, 21].map((h) => (
-                <Chip key={h} th={th} label={`${h}:00`} active={settings.reminderHour === h} onPress={() => updateSettings({ reminderHour: h })} />
+                <Chip key={h} th={th} label={`${h}:00`} active={settings.reminderHour === h} onPress={async () => {
+                  updateSettings({ reminderHour: h });
+                  await scheduleDailyReminder({ hour: h, quietFrom: settings.quietFrom, quietTo: settings.quietTo, lang: settings.lang });
+                }} />
               ))}
             </View>
             <Text style={{ color: th.textDim, fontSize: 12, lineHeight: 18 }}>

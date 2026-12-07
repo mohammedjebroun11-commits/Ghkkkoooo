@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { scaleMacros, targets } from '@fitcombat/shared';
+import BarcodeScanner from '@/components/BarcodeScanner';
 import { useUi } from '@/ui-context';
 import { todayStr, useStore } from '@/store';
 import { Card, PrimaryButton, ProgressBar, SectionTitle } from '@/components/ui';
@@ -22,6 +23,7 @@ export default function Nutrition() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
   const [manualName, setManualName] = useState('');
+  const [scanOpen, setScanOpen] = useState(false);
 
   const today = todayStr();
   const todays = meals.filter((m) => m.date === today);
@@ -103,6 +105,7 @@ export default function Nutrition() {
             placeholder="أو أدخل وجبة يدوياً" placeholderTextColor={th.textDim} value={manualName} onChangeText={setManualName} />
           <PrimaryButton th={th} small label="إضافة يدوية" onPress={addManual} />
         </View>
+        <PrimaryButton th={th} small label="📷 ماسح الباركود" onPress={() => setScanOpen(true)} />
         {loading && <ActivityIndicator color={th.primary} />}
         {!!err && <Text style={{ color: th.textDim, marginTop: 6, fontSize: 12 }}>{err}</Text>}
         <Text style={{ color: th.textDim, fontSize: 11, marginTop: 8 }}>
@@ -123,6 +126,18 @@ export default function Nutrition() {
         </Pressable>
       ))}
       <Text style={{ color: th.textDim, fontSize: 11, textAlign: 'center' }}>اضغط مطولاً لحذف وجبة</Text>
+      <BarcodeScanner
+        visible={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onProduct={(p) => {
+          addMeal({
+            id: `m_${Date.now()}`, date: today,
+            name: p.name, grams: Number(grams) || 100,
+            ...scaleMacros(p.per100g, Number(grams) || 100),
+            source: 'off',
+          });
+        }}
+      />
     </ScrollView>
   );
 }

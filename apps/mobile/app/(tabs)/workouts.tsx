@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { COMBAT_SECTIONS, EXERCISES, lessonsBySection, MUSCLES_AR } from '@fitcombat/shared';
+import { searchWgerExercises, WgerExercise } from '@/lib/external';
+import { ActivityIndicator } from 'react-native';
 import { useUi } from '@/ui-context';
 import { Card, Chip, PrimaryButton, SectionTitle } from '@/components/ui';
 
@@ -23,6 +25,9 @@ export default function Workouts() {
   const [muscle, setMuscle] = useState('all');
   const [cat, setCat] = useState('all');
   const [level, setLevel] = useState('all');
+  const [wgerResults, setWgerResults] = useState<WgerExercise[] | null>(null);
+  const [wgerBusy, setWgerBusy] = useState(false);
+  const [wgerErr, setWgerErr] = useState('');
 
   const filtered = useMemo(() => EXERCISES.filter((e) => {
     if (query && !(e.nameAr.includes(query) || e.nameEn.toLowerCase().includes(query.toLowerCase()))) return false;
@@ -90,6 +95,27 @@ export default function Workouts() {
       {filtered.length === 0 && (
         <Card th={th}><Text style={{ color: th.textDim, textAlign: 'center' }}>لا نتائج مطابقة.</Text></Card>
       )}
+
+      <Card th={th} style={{ marginTop: 12 }}>
+        <Text style={{ color: th.text, fontWeight: '800' }}>استيراد تمارين مرجعية من wger (اختياري)</Text>
+        <Text style={{ color: th.textDim, fontSize: 12, marginTop: 4 }}>
+          بيانات الموقع wger.de (CC-BY-SA) تُجلب عند الطلب فقط ولا تُخزن بياناتك هناك.
+        </Text>
+        <PrimaryButton th={th} small label={wgerBusy ? '' : 'جلب تمارين "push up" من wger'} onPress={async () => {
+          setWgerBusy(true); setWgerErr('');
+          try { setWgerResults(await searchWgerExercises('push up')); }
+          catch { setWgerErr('تعذر الاتصال بـ wger.'); }
+          finally { setWgerBusy(false); }
+        }} />
+        {wgerBusy && <ActivityIndicator color={th.primary} />}
+        {!!wgerErr && <Text style={{ color: th.danger, marginTop: 6, fontSize: 12 }}>{wgerErr}</Text>}
+        {(wgerResults ?? []).map((r) => (
+          <View key={r.id} style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: th.border }}>
+            <Text style={{ color: th.text, fontWeight: '700' }}>{r.name}</Text>
+            {!!r.description && <Text style={{ color: th.textDim, fontSize: 12, lineHeight: 18 }}>{r.description}</Text>}
+          </View>
+        ))}
+      </Card>
     </ScrollView>
   );
 }

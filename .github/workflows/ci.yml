@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  shared:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: packages/shared
+        run: npm install --no-audit --no-fund
+      - working-directory: packages/shared
+        run: npm run type-check && npm test
+
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - working-directory: server
+        run: go vet ./... && go test ./...
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: apps/mobile
+        run: npm install --no-audit --no-fund
+      - working-directory: apps/mobile
+        run: npx tsc --noEmit
+      - working-directory: apps/mobile
+        run: CI=1 npx expo export --platform web
+
+  android-prebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: apps/mobile
+        run: npm install --no-audit --no-fund
+      - name: Verify Android native project generates
+        working-directory: apps/mobile
+        run: CI=1 npx expo prebuild -p android --no-install

@@ -76,6 +76,10 @@ export default function ExerciseDetail() {
       </Card>
 
       <PrimaryButton th={th} label="ابدأ جلسة هذا التمرين" onPress={() => router.push({ pathname: '/session', params: { exercise: e.id } })} />
+      <PrimaryButton th={th} small label="🎥 تحليل الحركة بالكاميرا (تجريبي)" onPress={() => {
+        const m = e.id === 'squat' || e.id === 'squat_goblet' ? 'squat' : e.id === 'pushup' ? 'pushup' : 'curl';
+        router.push({ pathname: '/pose', params: { mode: m } });
+      }} />
     </ScrollView>
   );
 }
