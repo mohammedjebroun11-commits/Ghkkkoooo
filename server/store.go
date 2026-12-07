@@ -21,6 +21,7 @@ func openDB(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	migrate(db)
+	ensureSyncTable(db)
 	return db, nil
 }
 

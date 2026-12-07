@@ -57,7 +57,26 @@ Integration status:
 Other integrations shipped: expo-notifications daily reminder with quiet hours
 (`src/lib/notifications.ts`), Open Food Facts barcode lookup
 (`src/components/BarcodeScanner.tsx`), optional wger exercise reference search
-(`src/lib/external.ts`).
+(`src/lib/external.ts`), licensed exercise media from open-exercise-db
+(`src/lib/oedb.ts`, MIT code / CC0 data, attribution rendered in the exercise
+detail screen).
+
+## Server-side AI extras
+
+- `server/vision.go` — meal photo analysis: the client uploads base64 image
+  data to `POST /api/coach/analyze-meal`; the server forwards it to Gemini
+  (vision-capable model) with a strict-JSON prompt and returns
+  `{items, kcal, protein_g, carbs_g, fat_g, confidence}`. Without
+  `GEMINI_API_KEY` it answers HTTP 501 — never a fake estimate. The user
+  confirms before the estimate is written into the food log with
+  `source: "ai_photo"`.
+- `server/sync.go` — cloud sync: `POST/GET/DELETE /api/sync` stores opaque
+  client-defined JSON payloads keyed `(user_id, type, id)` with `updatedAt`
+  for last-write-wins upserts (500-record batch cap). Health-data sync is
+  gated on `profiles.health_consent = 1`; `DELETE /api/sync` plus the
+  existing account-deletion endpoint cover the right to erasure. Client merge
+  logic lives in `src/lib/sync.ts` (sessions/meals/weights merged by id/date,
+  `lastSyncAt` cursor stored locally).
 
 ## Security & privacy invariants
 

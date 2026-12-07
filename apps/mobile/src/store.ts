@@ -18,6 +18,9 @@ export interface Settings {
 
 interface State {
   onboarded: boolean;
+  authToken: string;
+  userEmail: string;
+  lastSyncAt: number | null;
   profile: Profile | null;
   healthConsent: boolean;
   plan: Plan | null;
@@ -27,6 +30,9 @@ interface State {
   weights: WeightEntry[];
   settings: Settings;
   setOnboarded: (v: boolean) => void;
+  setAuth: (token: string, email: string) => void;
+  clearAuth: () => void;
+  applySync: (data: { sessions: SessionLog[]; meals: MealEntry[]; weights: WeightEntry[]; lastSyncAt: number }) => void;
   saveProfile: (p: Profile, consent: boolean) => void;
   setPlan: (p: Plan, change?: PlanChange) => void;
   undoLastChange: () => void;
@@ -59,6 +65,9 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       onboarded: false,
+      authToken: '',
+      userEmail: '',
+      lastSyncAt: null,
       profile: null,
       healthConsent: false,
       plan: null,
@@ -68,6 +77,11 @@ export const useStore = create<State>()(
       weights: [],
       settings: defaultSettings,
       setOnboarded: (v) => set({ onboarded: v }),
+      setAuth: (token, email) => set({ authToken: token, userEmail: email }),
+      clearAuth: () => set({ authToken: '', userEmail: '', lastSyncAt: null }),
+      applySync: (data) => set({
+        sessions: data.sessions, meals: data.meals, weights: data.weights, lastSyncAt: data.lastSyncAt,
+      }),
       saveProfile: (p, consent) => set({ profile: p, healthConsent: consent }),
       setPlan: (p, change) => set({ plan: p, lastChange: change ?? null }),
       undoLastChange: () => {

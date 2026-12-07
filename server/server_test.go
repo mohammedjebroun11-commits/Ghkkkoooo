@@ -32,6 +32,10 @@ func newTestServer(t *testing.T) *gin.Engine {
 		authed.POST("/profile", saveProfileHandler(db))
 		authed.GET("/profile", getProfileHandler(db))
 		authed.POST("/coach/chat", coachChatHandler(db))
+		authed.POST("/coach/analyze-meal", analyzeMealHandler())
+		authed.POST("/sync", syncPushHandler(db))
+		authed.GET("/sync", syncPullHandler(db))
+		authed.DELETE("/sync", syncDeleteAllHandler(db))
 		authed.DELETE("/data", deleteDataHandler(db))
 		authed.DELETE("/account", deleteAccountHandler(db))
 	}
@@ -156,5 +160,91 @@ func TestPasswordHashed(t *testing.T) {
 		if err != sql.ErrNoRows {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestSyncRoundtrip(t *testing.T) {
+	r := newTestServer(t)
+	token := registerAndGetToken(t, r, "sync@example.com")
+	// consent is required first
+	body := `{"name":"S","age":30,"sex":"male","heightCm":175,"weightKg":75,"level":"beginner","goal":"recomp","daysPerWeek":3,"sessionMinutes":45,"place":"home","equipment":["none"],"sports":[],"healthConsent":true}`
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/profile", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("profile save failed: %d %s", w.Code, w.Body.String())
+	}
+	// push
+	push := `{"records":[{"type":"session","id":"s1","payload":{"title":"day1"},"updatedAt":1700000000},{"type":"meal","id":"m1","payload":{"name":"oats"},"updatedAt":1700000001}]}`
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(push))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("sync push failed: %d %s", w.Code, w.Body.String())
+	}
+	// newer payload wins on conflict
+	push2 := `{"records":[{"type":"meal","id":"m1","payload":{"name":"oats v2"},"updatedAt":1700000005},{"type":"meal","id":"m1","payload":{"name":"older"},"updatedAt":1700000002}]}`
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(push2))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	// pull
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/sync?since=0", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"oats v2"`) || strings.Contains(w.Body.String(), `"older"`) {
+		t.Fatalf("pull failed or LWW broken: %d %s", w.Code, w.Body.String())
+	}
+	// delete all
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodDelete, "/api/sync", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/sync?since=0", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	if strings.Contains(w.Body.String(), "s1") {
+		t.Fatal("records not deleted")
+	}
+}
+
+func TestSyncRequiresConsent(t *testing.T) {
+	r := newTestServer(t)
+	token := registerAndGetToken(t, r, "nosync@example.com")
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/sync", strings.NewReader(`{"records":[{"type":"meal","id":"m1","payload":{},"updatedAt":1}]}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 without consent, got %d", w.Code)
+	}
+}
+
+func TestAnalyzeMealNeedsKey(t *testing.T) {
+	t.Setenv("GEMINI_API_KEY", "")
+	r := newTestServer(t)
+	token := registerAndGetToken(t, r, "vision@example.com")
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/coach/analyze-meal", strings.NewReader(`{"imageBase64":"aGk="}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusNotImplemented {
+		t.Fatalf("expected 501 without key, got %d", w.Code)
+	}
+}
+
+func TestParseMealJSON(t *testing.T) {
+	m, err := parseMealJSON("Sure! {\"name\":\"oats\",\"kcal\":380,\"protein\":13,\"carbs\":60,\"fat\":7,\"confidence\":\"medium\"} hope it helps")
+	if err != nil || m.Name != "oats" || m.Kcal != 380 {
+		t.Fatalf("parse failed: %v %+v", err, m)
 	}
 }

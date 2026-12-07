@@ -1,9 +1,10 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { exerciseById, MUSCLES_AR } from '@fitcombat/shared';
 import { useUi } from '@/ui-context';
 import { Card, PrimaryButton, SectionTitle } from '@/components/ui';
+import { OedbExercise, searchOedb } from '@/lib/oedb';
 
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -69,11 +70,8 @@ export default function ExerciseDetail() {
         )}
       </View>
 
-      <Card th={th}>
-        <Text style={{ color: th.textDim, fontSize: 12, lineHeight: 20 }}>
-          الفيديو التعليمي المرخص وموديل الحركة ثلاثي الأبعاد يُضافان في تحديث قادم عبر مكتبة مفتوحة الترخيص (open-exercise-db — MIT). لا توجد ادعاءات طبية في هذا الشرح؛ التزم بالسلامة وتوقف عند الألم.
-        </Text>
-      </Card>
+      <OedbMedia nameEn={e.nameEn} th={th} />
+
 
       <PrimaryButton th={th} label="ابدأ جلسة هذا التمرين" onPress={() => router.push({ pathname: '/session', params: { exercise: e.id } })} />
       <PrimaryButton th={th} small label="🎥 تحليل الحركة بالكاميرا (تجريبي)" onPress={() => {
@@ -81,6 +79,72 @@ export default function ExerciseDetail() {
         router.push({ pathname: '/pose', params: { mode: m } });
       }} />
     </ScrollView>
+  );
+}
+
+function OedbMedia({ nameEn, th }: { nameEn: string; th: ReturnType<typeof useUi>['th'] }) {
+  const [state, setState] = useState<
+    | { status: 'idle' }
+    | { status: 'loading' }
+    | { status: 'error' }
+    | { status: 'done'; items: OedbExercise[] }
+  >({ status: 'idle' });
+
+  return (
+    <Card th={th}>
+      <Pressable
+        disabled={state.status === 'loading'}
+        onPress={async () => {
+          if (state.status === 'done') { setState({ status: 'idle' }); return; }
+          setState({ status: 'loading' });
+          try {
+            const items = await searchOedb(nameEn);
+            setState({ status: 'done', items });
+          } catch {
+            setState({ status: 'error' });
+          }
+        }}
+      >
+        <Text style={{ color: th.accent, fontWeight: '800' }}>
+          {state.status === 'done' ? '🎬 إخفاء الوسائط التعليمية' : '🎬 فيديو/صور تعليمية (open-exercise-db)'}
+        </Text>
+      </Pressable>
+      {state.status === 'loading' && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <ActivityIndicator color={th.accent} size="small" />
+          <Text style={{ color: th.textDim }}>جارِ البحث…</Text>
+        </View>
+      )}
+      {state.status === 'error' && (
+        <Text style={{ color: th.danger, marginTop: 10 }}>تعذّر الوصول للوسائط — تحقق من الاتصال.</Text>
+      )}
+      {state.status === 'done' && state.items.length === 0 && (
+        <Text style={{ color: th.textDim, marginTop: 10 }}>لا توجد وسائط مطابقة لهذا التمرين.</Text>
+      )}
+      {state.status === 'done' && state.items.map((x) => (
+        <View key={x.id} style={{ marginTop: 12 }}>
+          <Text style={{ color: th.text, fontWeight: '700' }}>{x.name}</Text>
+          {x.images.slice(0, 2).map((uri) => (
+            <Image
+              key={uri}
+              source={{ uri }}
+              style={{ width: '100%', height: 190, borderRadius: 12, marginTop: 8, backgroundColor: th.bg }}
+              resizeMode="cover"
+              accessibilityLabel={'صورة توضيحية لتمرين ' + x.name}
+            />
+          ))}
+          {x.videos.map((uri) => (
+            <Pressable key={uri} onPress={() => Linking.openURL(uri)}>
+              <Text style={{ color: th.primary, marginTop: 8 }}>▶️ مشاهدة الفيديو</Text>
+            </Pressable>
+          ))}
+          {!!x.description && <Text style={{ color: th.textDim, marginTop: 6, lineHeight: 20 }}>{x.description}</Text>}
+        </View>
+      ))}
+      <Text style={{ color: th.textDim, fontSize: 11, marginTop: 10 }}>
+        المصدر: open-exercise-db — الشيفرة MIT، البيانات CC0. المحتوى تعليمي فقط، توقف فورًا عند الألم.
+      </Text>
+    </Card>
   );
 }
 

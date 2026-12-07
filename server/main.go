@@ -46,6 +46,10 @@ func main() {
 		authed.GET("/profile", getProfileHandler(db))
 		authed.POST("/profile", saveProfileHandler(db))
 		authed.POST("/coach/chat", coachChatHandler(db))
+		authed.POST("/sync", syncPushHandler(db))
+		authed.GET("/sync", syncPullHandler(db))
+		authed.DELETE("/sync", syncDeleteAllHandler(db))
+		authed.POST("/coach/analyze-meal", analyzeMealHandler())
 		authed.DELETE("/data", deleteDataHandler(db))
 		authed.DELETE("/account", deleteAccountHandler(db))
 	}

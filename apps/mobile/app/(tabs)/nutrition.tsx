@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { scaleMacros, targets } from '@fitcombat/shared';
 import BarcodeScanner from '@/components/BarcodeScanner';
+import * as ImagePicker from 'expo-image-picker';
+import { analyzeMealPhoto, hasServer, setAuthToken } from '@/lib/api';
 import { useUi } from '@/ui-context';
 import { todayStr, useStore } from '@/store';
 import { Card, PrimaryButton, ProgressBar, SectionTitle } from '@/components/ui';
@@ -24,6 +26,8 @@ export default function Nutrition() {
   const [err, setErr] = useState('');
   const [manualName, setManualName] = useState('');
   const [scanOpen, setScanOpen] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoResult, setPhotoResult] = useState<{ name: string; kcal: number; protein: number; carbs: number; fat: number; notice: string; confidence: string } | null>(null);
 
   const today = todayStr();
   const todays = meals.filter((m) => m.date === today);
@@ -105,7 +109,44 @@ export default function Nutrition() {
             placeholder="أو أدخل وجبة يدوياً" placeholderTextColor={th.textDim} value={manualName} onChangeText={setManualName} />
           <PrimaryButton th={th} small label="إضافة يدوية" onPress={addManual} />
         </View>
-        <PrimaryButton th={th} small label="📷 ماسح الباركود" onPress={() => setScanOpen(true)} />
+        <View style={styles.row}>
+          <PrimaryButton th={th} small label="📷 ماسح الباركود" onPress={() => setScanOpen(true)} />
+          <PrimaryButton th={th} small label={photoBusy ? '' : '🤖 تحليل صورة وجبة'} onPress={async () => {
+            if (!hasServer()) {
+              setErr('تحليل الصور يحتاج تشغيل الخادم مع GEMINI_API_KEY. يمكنك الإضافة يدوياً الآن.');
+              return;
+            }
+            const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!perm.granted) { setErr('صلاحية المعرض مطلوبة لاختيار صورة الوجبة.'); return; }
+            const img = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.4, base64: true });
+            if (img.canceled || !img.assets[0]?.base64) return;
+            setPhotoBusy(true); setErr(''); setPhotoResult(null);
+            try {
+              setAuthToken(useStore.getState().authToken);
+              const r = await analyzeMealPhoto(img.assets[0].base64, 'image/jpeg', manualName || undefined);
+              setPhotoResult(r);
+            } catch (e) {
+              setErr('فشل تحليل الصورة: ' + (e instanceof Error ? e.message.slice(0, 120) : String(e)));
+            } finally { setPhotoBusy(false); }
+          }} />
+        </View>
+        {photoResult && (
+          <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: th.border }}>
+            <Text style={{ color: th.text, fontWeight: '800' }}>{photoResult.name} — تقدير بصري ({photoResult.confidence})</Text>
+            <Text style={{ color: th.textDim, fontSize: 12, marginVertical: 2 }}>
+              {photoResult.kcal} كالوري · بروتين {photoResult.protein}غ · كربو {photoResult.carbs}غ · دهون {photoResult.fat}غ
+            </Text>
+            <Text style={{ color: th.textDim, fontSize: 11, lineHeight: 16 }}>{photoResult.notice}</Text>
+            <PrimaryButton th={th} small label="إضافة للسجل بهذا التقدير" onPress={() => {
+              addMeal({
+                id: `m_${Date.now()}`, date: today, name: photoResult.name, grams: 0,
+                kcal: Math.round(photoResult.kcal), protein: photoResult.protein, carbs: photoResult.carbs, fat: photoResult.fat,
+                source: 'ai_photo',
+              });
+              setPhotoResult(null);
+            }} />
+          </View>
+        )}
         {loading && <ActivityIndicator color={th.primary} />}
         {!!err && <Text style={{ color: th.textDim, marginTop: 6, fontSize: 12 }}>{err}</Text>}
         <Text style={{ color: th.textDim, fontSize: 11, marginTop: 8 }}>

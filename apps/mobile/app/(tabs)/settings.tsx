@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { LANGS, Lang } from '@fitcombat/shared';
 import { scheduleDailyReminder, cancelDailyReminder } from '@/lib/notifications';
+import { authLogin, authRegister, authSetToken, doSync } from '@/lib/sync';
+import { setAuthToken, hasServer } from '@/lib/api';
 import { useUi } from '@/ui-context';
 import { useStore } from '@/store';
-import { Card, Chip, PrimaryButton, SectionTitle } from '@/components/ui';
+import { Card, Chip, Field, PrimaryButton, SectionTitle } from '@/components/ui';
 
 export default function SettingsPage() {
   const { th } = useUi();
@@ -12,6 +14,16 @@ export default function SettingsPage() {
   const updateSettings = useStore((s) => s.updateSettings);
   const healthConsent = useStore((s) => s.healthConsent);
   const wipeHealthData = useStore((s) => s.wipeHealthData);
+  const authToken = useStore((s) => s.authToken);
+  const userEmail = useStore((s) => s.userEmail);
+  const lastSyncAt = useStore((s) => s.lastSyncAt);
+  const setAuth = useStore((s) => s.setAuth);
+  const clearAuth = useStore((s) => s.clearAuth);
+  const applySync = useStore((s) => s.applySync);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMsg, setSyncMsg] = useState('');
   const [legalOpen, setLegalOpen] = useState<'terms' | 'privacy' | null>(null);
 
   return (
@@ -66,6 +78,67 @@ export default function SettingsPage() {
             </Text>
           </>
         )}
+      </Card>
+
+      <SectionTitle text="☁️ الحساب والمزامنة السحابية (اختياري)" th={th} />
+      <Card th={th}>
+        {!hasServer() && (
+          <Text style={{ color: th.textDim, fontSize: 12, lineHeight: 18 }}>
+            المزامنة والحساب تحتاج تشغيل خادم FitCombat وضبط EXPO_PUBLIC_API_URL. بدونها يعمل كل شيء محلياً على جهازك.
+          </Text>
+        )}
+        {authToken ? (
+          <>
+            <Text style={{ color: th.text, fontWeight: '700' }}>مسجّل: {userEmail}</Text>
+            <Text style={{ color: th.textDim, fontSize: 12, marginVertical: 4 }}>
+              آخر مزامنة: {lastSyncAt ? new Date(lastSyncAt).toLocaleString() : 'لم تتم بعد'}
+            </Text>
+            <PrimaryButton th={th} small label={syncBusy ? '...' : 'مزامنة الآن'} onPress={async () => {
+              setSyncBusy(true); setSyncMsg('');
+              try {
+                authSetToken(authToken);
+                const st = useStore.getState();
+                const res = await doSync(
+                  { sessions: st.sessions, meals: st.meals, weights: st.weights, lastSyncAt: st.lastSyncAt },
+                  applySync
+                );
+                setSyncMsg(`تم: أُرسل ${res.pushed}، استُقبل ${res.pulled}، أُضيف ${res.applied}.`);
+              } catch (e) {
+                setSyncMsg('فشلت المزامنة: ' + (e instanceof Error ? e.message : String(e)));
+              } finally { setSyncBusy(false); }
+            }} />
+            <PrimaryButton th={th} small danger label="تسجيل الخروج" onPress={() => clearAuth()} />
+          </>
+        ) : (
+          <>
+            <Field label="البريد الإلكتروني" value={email} onChange={setEmail} th={th} />
+            <Field label="كلمة المرور (8+ حروف، رقم، حرف كبير)" value={password} onChange={setPassword} th={th} />
+            <View style={styles.row}>
+              <PrimaryButton th={th} small label={syncBusy ? '' : 'تسجيل'} onPress={async () => {
+                setSyncBusy(true); setSyncMsg('');
+                try {
+                  const r = await authRegister(email, password);
+                  authSetToken(r.token); setAuth(r.token, email);
+                  setSyncMsg('تم إنشاء الحساب. يمكنك المزامنة الآن بعد الموافقة الصحية.');
+                } catch (e) { setSyncMsg('فشل التسجيل: ' + (e instanceof Error ? e.message : String(e))); }
+                finally { setSyncBusy(false); }
+              }} />
+              <PrimaryButton th={th} small label={syncBusy ? '' : 'دخول'} onPress={async () => {
+                setSyncBusy(true); setSyncMsg('');
+                try {
+                  const r = await authLogin(email, password);
+                  authSetToken(r.token); setAuth(r.token, email);
+                  setSyncMsg('تم الدخول.');
+                } catch (e) { setSyncMsg('فشل الدخول: ' + (e instanceof Error ? e.message : String(e))); }
+                finally { setSyncBusy(false); }
+              }} />
+            </View>
+          </>
+        )}
+        {!!syncMsg && <Text style={{ color: th.textDim, fontSize: 12, marginTop: 6, lineHeight: 18 }}>{syncMsg}</Text>}
+        <Text style={{ color: th.textDim, fontSize: 11, marginTop: 6, lineHeight: 18 }}>
+          المزامنة تنقل سجلات التمارين والوجبات والوزن إلى خادمك فقط بعد موافقتك الصحية الصريحة، ويمكن حذفها من الخادم في أي وقت.
+        </Text>
       </Card>
 
       <SectionTitle text="🔒 الخصوصية والبيانات الصحية" th={th} />

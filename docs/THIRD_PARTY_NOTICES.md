@@ -27,6 +27,12 @@ with the legal reasoning.
   such data is CC-BY-SA and is attributed here. Nothing AGPL is linked or
   distributed inside this repository.
 
+### open-exercise-db — https://github.com/wrkout/exercises.json (code MIT, data CC0)
+
+  Consumed at runtime through its public API (`src/lib/oedb.ts`) for licensed
+  exercise images/videos. No source files are vendored; CC0 data requires no
+  attribution but we credit the source in the UI anyway.
+
 ### Open Food Facts — https://world.openfoodfacts.org
 - Food data fetched at runtime from the public API; database licensed **ODbL**.
   No OFF code is embedded. Barcode scanning uses OFF's supported API surface.
@@ -47,7 +53,8 @@ with the legal reasoning.
 | Dependency | License | Role |
 |---|---|---|
 | Expo / React Native / react-native-web | MIT | App shell (Android + Web) |
-| MediaPipe Tasks Vision (planned integration) | Apache-2.0 | Pose landmarks |
+| MediaPipe Tasks Vision (CDN runtime load, web) | Apache-2.0 | Pose landmarks |
+| open-exercise-db API (code MIT, exercise data CC0) | MIT / CC0 | Licensed exercise images/videos via public API — no code vendored, attribution shown in-app |
 | Open Food Facts API | ODbL (data) | Food database |
 | Gemini API | proprietary service | AI coach (server-side, key from env) |
 | gin-gonic/gin, golang-jwt, bcrypt, modernc.org/sqlite | MIT/BSD-style | Go server |
